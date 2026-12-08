@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>BudgetCalc</title>
+<meta name="description" content="月間予算を設定し、電卓感覚で支出を入力して残額を管理するシンプルな予算管理アプリ">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1c7c54">
+<!-- iOS: ホーム画面追加時にアプリらしく表示 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BudgetCalc">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 初回起動: 予算設定 -->
+<section id="setup-screen" class="screen hidden">
+  <div class="setup-box">
+    <h1>BudgetCalc</h1>
+    <p>毎月の予算を設定してください。<br>あとからいつでも変更できます。</p>
+    <label for="setup-budget">月間予算（円）</label>
+    <input id="setup-budget" type="number" inputmode="numeric" min="0" step="1000" value="100000">
+    <button id="setup-save" class="primary-btn" type="button">はじめる</button>
+  </div>
+</section>
+
+<!-- メイン -->
+<main id="main-screen" class="hidden">
+  <header class="app-header">
+    <h1>BudgetCalc</h1>
+    <span id="header-month" class="header-month"></span>
+  </header>
+
+  <!-- ホーム -->
+  <section id="tab-home" class="tab-panel">
+    <div class="balance-card">
+      <div class="balance-label">今月の残額</div>
+      <div id="balance" class="balance">0円</div>
+      <div class="balance-sub">
+        <span>予算 <strong id="budget-view">0円</strong></span>
+        <span>使用済み <strong id="used-view">0円</strong></span>
+      </div>
+      <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
+    </div>
+
+    <div class="input-display" aria-live="polite">
+      <span class="input-label">支出金額</span>
+      <span id="input-amount">0円</span>
+    </div>
+
+    <div class="keypad" role="group" aria-label="金額入力キー">
+      <button type="button" data-digit="7">7</button>
+      <button type="button" data-digit="8">8</button>
+      <button type="button" data-digit="9">9</button>
+      <button type="button" data-action="clear" class="key-sub">C</button>
+      <button type="button" data-digit="4">4</button>
+      <button type="button" data-digit="5">5</button>
+      <button type="button" data-digit="6">6</button>
+      <button type="button" data-action="backspace" class="key-sub" aria-label="1文字削除">⌫</button>
+      <button type="button" data-digit="1">1</button>
+      <button type="button" data-digit="2">2</button>
+      <button type="button" data-digit="3">3</button>
+      <button type="button" data-action="confirm" id="confirm-btn" class="key-confirm" disabled>支出<br>確定</button>
+      <button type="button" data-digit="0" class="key-zero">0</button>
+      <button type="button" data-digit="00" aria-label="00">00</button>
+    </div>
+    <p id="toast" class="toast" aria-live="polite"></p>
+  </section>
+
+  <!-- 履歴 -->
+  <section id="tab-history" class="tab-panel hidden">
+    <h2>支出履歴</h2>
+    <p id="history-empty" class="empty-note hidden">まだ支出がありません。</p>
+    <ul id="history-list" class="history-list"></ul>
+  </section>
+
+  <!-- 月別レポート -->
+  <section id="tab-report" class="tab-panel hidden">
+    <h2>月別レポート</h2>
+    <p class="note">残額は「現在の月間予算 − その月の支出合計」で計算しています。予算を変更すると過去月の残額表示も変わります。</p>
+    <p id="report-empty" class="empty-note hidden">まだ支出がありません。</p>
+    <table id="report-table" class="report-table hidden">
+      <thead><tr><th>月</th><th>支出合計</th><th>残額</th><th>件数</th></tr></thead>
+      <tbody id="report-body"></tbody>
+    </table>
+  </section>
+
+  <!-- 設定 -->
+  <section id="tab-settings" class="tab-panel hidden">
+    <h2>設定</h2>
+    <div class="settings-block">
+      <label for="settings-budget">月間予算（円）</label>
+      <input id="settings-budget" type="number" inputmode="numeric" min="0" step="1000">
+      <button id="settings-budget-save" class="primary-btn" type="button">予算を保存</button>
+    </div>
+    <div class="settings-block">
+      <h3>データのバックアップ</h3>
+      <p class="note">データはこの端末のブラウザ内（localStorage）に保存されています。ブラウザのデータ削除などで消える可能性があるため、定期的なエクスポートをおすすめします。</p>
+      <button id="export-btn" class="sub-btn" type="button">JSONでエクスポート</button>
+      <label class="sub-btn file-label" for="import-file">JSONをインポート</label>
+      <input id="import-file" type="file" accept="application/json,.json" class="hidden">
+      <p id="import-note" class="note"></p>
+    </div>
+    <div class="settings-block danger">
+      <h3>データのリセット</h3>
+      <p class="note">予算と支出履歴をすべて削除します。元に戻せません。</p>
+      <button id="reset-btn" class="danger-btn" type="button">すべてのデータを削除</button>
+    </div>
+  </section>
+
+  <nav class="tab-bar" aria-label="画面切り替え">
+    <button type="button" data-tab="home" class="active">ホーム</button>
+    <button type="button" data-tab="history">履歴</button>
+    <button type="button" data-tab="report">レポート</button>
+    <button type="button" data-tab="settings">設定</button>
+  </nav>
+</main>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
